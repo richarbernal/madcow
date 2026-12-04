@@ -267,3 +267,14 @@ def test_positions(source, tws):
     assert values == sorted(values, reverse=True)
     valued = [r for r in d["positions"] if r["value_base"] is not None]
     assert d["total_value"] == pytest.approx(sum(r["value_base"] for r in valued))
+
+    # Agrupación: acciones aparte y opciones por estrategia, enlazadas a su subyacente
+    groups = d["groups"]
+    assert sorted(r["label"] for r in groups["stocks"]) == ["AAPL", "MSFT", "SAN", "SAP"]
+    spread = next(s for s in groups["strategies"] if s["kind"] == "vertical")
+    assert (spread["name"], spread["underlying"], spread["symbol"], spread["credit"]) == (
+        "Spread alcista de puts", "AAPL", "AAPL", True)
+    assert spread["cost"] == pytest.approx(-450.0 + 200.0)                 # 250 US$ cobrados
+    assert spread["max_loss"] == pytest.approx(10 * 100 - 250.0)
+    assert [(l["right"], l["strike"], l["qty"]) for l in spread["legs"]] == [("P", 230.0, 1), ("P", 240.0, -1)]
+    assert groups["other"] == []

@@ -72,7 +72,8 @@ def test_search(http):
 
 def test_positions_on_this_pc(http):
     status, d = http.get("/api/positions")
-    assert status == 200 and d["available"] is True and d["base"] == "EUR" and len(d["positions"]) == 5
+    assert status == 200 and d["available"] is True and d["base"] == "EUR" and len(d["positions"]) == 7
+    assert [s["name"] for s in d["groups"]["strategies"]] == ["Call comprada", "Spread alcista de puts"]
 
 
 def test_no_access_outside_static(http):

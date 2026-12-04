@@ -25,6 +25,8 @@ import math
 import threading
 import time
 
+import strategies
+
 # ib_async escribe en inglés cada intento fallido; los errores ya se explican desde aquí.
 logging.getLogger("ib_async").setLevel(logging.CRITICAL)
 
@@ -188,7 +190,7 @@ class IBKRSource:
         self.ports = (port,) if port else DEFAULT_PORTS
         self.client_id = client_id
         self.positions_enabled = positions
-        self._by_conid: dict = {}     # conId → (contrato completo, nombre)
+        self._by_conid: dict = {}     # conId → (contrato completo, nombre, conId del subyacente)
         self.connected_port: int | None = None
         self._ib = None
         self._errors: list = []
@@ -367,12 +369,18 @@ class IBKRSource:
         async with self._lock:
             ib = await self._connect()
             positions = [p for p in ib.positions() if p.position]
-            for p in positions:  # nombre y bolsa principal (una sola vez por contrato)
-                cid = p.contract.conId
+
+            async def details_of(cid, fallback=None):
+                """Contrato completo, nombre y subyacente (una sola vez por contrato)."""
                 if cid not in self._by_conid:
-                    details = await ib.reqContractDetailsAsync(Contract(conId=cid))
-                    self._by_conid[cid] = ((details[0].contract, details[0].longName) if details
-                                           else (p.contract, ""))
+                    found = await ib.reqContractDetailsAsync(Contract(conId=cid))
+                    self._by_conid[cid] = ((found[0].contract, found[0].longName, found[0].underConId or None)
+                                           if found else (fallback or Contract(conId=cid), "", None))
+                return self._by_conid[cid]
+            for p in positions:
+                contract, _, under_id = await details_of(p.contract.conId, p.contract)
+                if contract.secType in ("OPT", "FOP") and under_id:
+                    await details_of(under_id)  # para enlazar la opción con el gráfico de su subyacente
             portfolio = {(i.account, i.contract.conId): i for i in ib.portfolio()}
             values = ib.accountValues()
             accounts = ib.managedAccounts()
@@ -397,7 +405,7 @@ class IBKRSource:
 
         rows = []
         for p in positions:
-            contract, name = self._by_conid[p.contract.conId]
+            contract, name, under_id = self._by_conid[p.contract.conId]
             item = portfolio.get((p.account, p.contract.conId))
             try:
                 mult = float(contract.multiplier) if contract.multiplier else 1.0
@@ -425,7 +433,15 @@ class IBKRSource:
                 "pnl_base": pnl * rate if pnl is not None and rate else None,
                 "cost_base": cost * rate if rate else None,
                 "account": ("…" + p.account[-4:]) if len(accounts) > 1 else None,
+                "con_id": contract.conId,
             })
+            if contract.secType in ("OPT", "FOP"):
+                under = self._by_conid.get(under_id, (None, "", None))[0]
+                rows[-1].update(
+                    right=(contract.right or "")[:1].upper() or None,   # IBKR puede dar "C"/"CALL"
+                    strike=contract.strike, expiry=contract.lastTradeDateOrContractMonth,
+                    multiplier=contract.multiplier, under_con_id=under_id,
+                    underlying=contract.symbol, under_symbol=app_symbol(under) if under is not None else None)
         rows.sort(key=lambda r: abs(r["value_base"] or 0), reverse=True)
         valued = [r for r in rows if r["value_base"] is not None and r["cost_base"] is not None]
         total_value = sum(r["value_base"] for r in valued)
@@ -442,6 +458,7 @@ class IBKRSource:
             "unvalued": len(rows) - len(valued),
             "multi_account": len(accounts) > 1,
             "positions": rows,
+            "groups": strategies.group(rows),
             "time": int(time.time()),
         }
 

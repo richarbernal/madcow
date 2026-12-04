@@ -351,3 +351,21 @@ input[type="color"] { width: 32px; height: 24px; border: 1px solid var(--border)
   padding: 10px 30px 10px 12px; box-shadow: 0 8px 24px rgba(0,0,0,.35); cursor: pointer; position: relative; font-size: 13px; }
 .toast b { display: block; margin-bottom: 2px; }
 .toast .x { position: absolute; top: 6px; right: 8px; background: none; border: 0; color: var(--muted); cursor: pointer; }
+
+/* ---------- Cartera agrupada: acciones, estrategias de opciones y otros ---------- */
+.pos-sec { margin-top: 10px; }
+.pos-sec h4 { margin: 0 6px 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.strat-list { list-style: none; margin: 0; padding: 0; }
+.strat { padding: 7px 6px; border-radius: 6px; border-left: 3px solid transparent; font-size: 12px;
+  font-variant-numeric: tabular-nums; border-bottom: 1px solid var(--border); }
+.strat:last-child { border-bottom: 0; }
+.strat.link { cursor: pointer; }
+.strat.link:hover { background: var(--panel-2); }
+.strat.active { background: color-mix(in srgb, var(--accent) 14%, transparent); border-left-color: var(--accent); }
+.strat-top, .strat-line { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.strat-top > span { min-width: 0; }
+.strat-line { color: var(--muted); font-size: 11px; margin-top: 2px; }
+.strat-line span:last-child { text-align: right; white-space: nowrap; }
+.strat .legs { color: var(--text); opacity: .85; }
+.strat .tag { font-size: 10px; }
+.warn { color: #fb8c00; font-weight: 600; }

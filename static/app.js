@@ -856,8 +856,53 @@ async function loadPositions() {
   if (S.view === "scan" && scanMissing()) loadScan();
 }
 
+function positionRow(p) {
+  const cls = ["pos-row", p.symbol && "link", p.symbol && p.symbol === S.symbol && "active"].filter(Boolean).join(" ");
+  const kind = p.type !== "STK" ? `<span class="kind">${esc(p.type)}</span>` : "";
+  const title = [p.name || p.label, p.account && `cuenta ${p.account}`].filter(Boolean).join(" · ");
+  return `<li class="${cls}"${p.symbol ? ` data-sym="${esc(p.symbol)}"` : ""} title="${esc(title)}">
+    <span><b>${esc(p.symbol || p.label)}${kind}</b><small>${fmtQty(p.qty)} × ${fmtMoney(p.price, p.currency, 2)}</small></span>
+    <span class="num"><b>${fmtMoney(p.value, p.currency)}</b><small title="Coste medio">${fmtMoney(p.avg_price, p.currency, 2)}</small></span>
+    <span class="num"><b class="${tone(p.pnl)}">${p.pnl == null ? "—" : signedMoney(p.pnl, p.currency)}</b>
+      <small class="${tone(p.pnl_pct)}">${p.pnl_pct == null ? "—" : pct(p.pnl_pct)}</small></span></li>`;
+}
+
+// Vencimiento AAAAMMDD → «18 dic» (con el año si no es el actual)
+function fmtExpiry(e) {
+  const d = new Date(+e.slice(0, 4), +e.slice(4, 6) - 1, +e.slice(6, 8));
+  const opts = { day: "numeric", month: "short", ...(d.getFullYear() !== new Date().getFullYear() && { year: "2-digit" }) };
+  return d.toLocaleDateString("es-ES", opts).replace(".", "");
+}
+const fmtStrike = (k) => fmt(k, Number.isInteger(k) ? 0 : 2);
+
+function strategyCard(s) {
+  const cur = s.currency;
+  const legs = s.legs.map((l) => `${l.qty > 0 ? "+" : "−"}${fmtQty(Math.abs(l.qty))} ${l.right} ${fmtStrike(l.strike)}` +
+    (s.expiries.length > 1 ? ` ${fmtExpiry(l.expiry)}` : "")).join(" · ");
+  const when = s.expiries.length > 1 ? s.expiries.map(fmtExpiry).join(" / ") : fmtExpiry(s.expiry);
+  const soon = s.dte != null && s.dte <= 7;
+  const dte = s.dte == null ? "" : ` · <span class="${soon ? "warn" : ""}">${s.dte} d</span>`;
+  const type = s.cost == null ? "" : s.credit ? tag("crédito", "up") : tag("débito", "neutral");
+  const net = s.cost == null ? "" : s.credit ? `cobrado ${fmtMoney(-s.cost, cur, 0)}` : `pagado ${fmtMoney(s.cost, cur, 0)}`;
+  // Créditos: % del crédito ya ganado (la regla habitual es cerrar al 50 %)
+  const pctTxt = s.pnl_pct == null ? "" : s.credit
+    ? `<span class="${tone(s.pnl_pct)}">${fmt(s.pnl_pct * 100, 0)} % del crédito</span>${s.pnl_pct >= 0.5 ? ` ${tag("≥ 50 %", "up")}` : ""}`
+    : `<span class="${tone(s.pnl_pct)}">${pct(s.pnl_pct)}</span>`;
+  const risk = s.max_loss != null
+    ? `Beneficio máx. ${fmtMoney(s.max_profit, cur, 0)} · pérdida máx. ${fmtMoney(s.max_loss, cur, 0)}`
+    : s.at_expiry != null ? `Al vencimiento: ${s.at_expiry > 0 ? "recibe" : "paga"} ${fmtMoney(Math.abs(s.at_expiry), cur, 0)}`
+    : s.shares ? `Con ${fmtQty(s.shares)} acciones` : "";
+  const link = s.symbol ? ` data-sym="${esc(s.symbol)}"` : "";
+  return `<li class="strat${s.symbol ? " link" : ""}${s.symbol === S.symbol ? " active" : ""}"${link}>
+    <div class="strat-top"><span><b>${esc(s.underlying)}</b> ${esc(s.name)} ${type}</span>
+      <b class="${tone(s.pnl)}">${s.pnl == null ? "—" : signedMoney(s.pnl, cur)}</b></div>
+    <div class="strat-line"><span>${when}${dte} · ×${fmtQty(s.qty)}</span><span>${pctTxt}</span></div>
+    <div class="strat-line"><span class="legs">${legs}</span><span>${net}</span></div>
+    ${risk ? `<div class="strat-line">${risk}</div>` : ""}</li>`;
+}
+
 function renderPositions() {
-  const list = $("posList"), msg = $("posMsg");
+  const list = $("posSections"), msg = $("posMsg");
   if (!POS?.available) {
     list.innerHTML = "";
     $("posSummary").innerHTML = "";
@@ -882,16 +927,16 @@ function renderPositions() {
   msg.hidden = !notes.length;
   msg.textContent = notes.join(" ");
 
-  list.innerHTML = POS.positions.map((p) => {
-    const cls = ["pos-row", p.symbol && "link", p.symbol && p.symbol === S.symbol && "active"].filter(Boolean).join(" ");
-    const kind = p.type !== "STK" ? `<span class="kind">${esc(p.type)}</span>` : "";
-    const title = [p.name || p.label, p.account && `cuenta ${p.account}`].filter(Boolean).join(" · ");
-    return `<li class="${cls}"${p.symbol ? ` data-sym="${esc(p.symbol)}"` : ""} title="${esc(title)}">
-      <span><b>${esc(p.symbol || p.label)}${kind}</b><small>${fmtQty(p.qty)} × ${fmtMoney(p.price, p.currency, 2)}</small></span>
-      <span class="num"><b>${fmtMoney(p.value, p.currency)}</b><small title="Coste medio">${fmtMoney(p.avg_price, p.currency, 2)}</small></span>
-      <span class="num"><b class="${tone(p.pnl)}">${p.pnl == null ? "—" : signedMoney(p.pnl, p.currency)}</b>
-        <small class="${tone(p.pnl_pct)}">${p.pnl_pct == null ? "—" : pct(p.pnl_pct)}</small></span></li>`;
-  }).join("");
+  const g = POS.groups || { stocks: POS.positions, strategies: [], other: [] };
+  const section = (title, count, body, head = "") =>
+    `<div class="pos-sec"><h4>${title} <span class="muted">(${count})</span></h4>${head}${body}</div>`;
+  const rowsHead = '<div class="pos-head" aria-hidden="true"><span>Posición</span><span>Valor · coste</span><span>P&amp;G latente</span></div>';
+  const rowsList = (rows) => `<ul class="pos-list">${rows.map(positionRow).join("")}</ul>`;
+  list.innerHTML =
+    (g.stocks.length ? section("Acciones", g.stocks.length, rowsList(g.stocks), rowsHead) : "") +
+    (g.strategies.length ? section("Opciones", `${g.strategies.length} ${g.strategies.length === 1 ? "estrategia" : "estrategias"}`,
+      `<ul class="strat-list">${g.strategies.map(strategyCard).join("")}</ul>`) : "") +
+    (g.other.length ? section("Otros", g.other.length, rowsList(g.other), rowsHead) : "");
   $("posUpdated").textContent = "Actualizado " +
     new Date(POS.time * 1000).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
 }
@@ -912,7 +957,7 @@ function updatePositionOverlay() {
     `${p.pnl_pct == null ? "" : ` (${pct(p.pnl_pct)})`}</span>`;
 }
 
-$("posList").addEventListener("click", (e) => {
+$("posSections").addEventListener("click", (e) => {
   const sym = e.target.closest("li[data-sym]")?.dataset.sym;
   if (sym && sym !== S.symbol) { S.symbol = sym; load(); }
 });

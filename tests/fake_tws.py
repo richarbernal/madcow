@@ -33,8 +33,22 @@ CONTRACTS = {
     ("IND", "IBEX35", "MEFFRV"): ("EUR", "IBEX 35 Index", "MEFFRV"),
     ("IND", "SPX", "CBOE"): ("USD", "S&P 500 Stock Index", "CBOE"),
 }
-OPTION = Contract(secType="OPT", conId=99999, symbol="AAPL", localSymbol="AAPL  261218C00260000",
-                  multiplier="100", currency="USD", exchange="SMART")
+# Opciones en cartera: (conId, vencimiento, strike, tipo, cantidad, coste medio por contrato, precio)
+OPTION_POSITIONS = [
+    (99999, "20261218", 260.0, "C", 2, 1520.0, 18.4),    # call comprada
+    (99001, "20261218", 240.0, "P", -1, 450.0, 2.10),    # spread alcista de puts (crédito)
+    (99002, "20261218", 230.0, "P", 1, 200.0, 0.90),
+]
+
+
+def option_contract(con, expiry, strike, right):
+    return Contract(secType="OPT", conId=con, symbol="AAPL", lastTradeDateOrContractMonth=expiry, strike=strike,
+                    right=right, multiplier="100", currency="USD", exchange="SMART",
+                    localSymbol=f"AAPL  {expiry[2:]}{right}{int(strike * 1000):08d}")
+
+
+OPTIONS = {con: option_contract(con, e, k, r) for con, e, k, r, *_ in OPTION_POSITIONS}
+OPTION = OPTIONS[99999]
 ACCOUNT = "U1234567"
 
 
@@ -147,8 +161,9 @@ class FakeIB:
     async def reqContractDetailsAsync(self, c):
         await asyncio.sleep(0)
         if c.conId and not c.symbol:  # por conId (posiciones)
-            if c.conId == OPTION.conId:
-                return [ContractDetails(contract=OPTION, longName="APPLE INC")]
+            if c.conId in OPTIONS:
+                return [ContractDetails(contract=OPTIONS[c.conId], longName="APPLE INC",
+                                        underConId=con_id(("STK", "AAPL", None)), underSecType="STK")]
             for key, (cur, name, exch) in CONTRACTS.items():
                 if con_id(key) == c.conId:
                     full = Contract(secType=key[0], conId=c.conId, symbol=key[1], exchange="SMART",
@@ -237,14 +252,17 @@ class FakeIB:
 
     def positions(self, account=""):
         out = [Position(ACCOUNT, self._stock(sym), qty, avg) for sym, qty, avg in STATE.holdings]
-        return out + [Position(ACCOUNT, OPTION, 2, 1520.0)]
+        return out + [Position(ACCOUNT, OPTIONS[con], qty, avg) for con, _, _, _, qty, avg, _ in OPTION_POSITIONS]
 
     def portfolio(self, account=""):
         items = []
         for p in self.positions():
             if p.contract.symbol in STATE.unvalued and p.contract.secType == "STK":
                 continue
-            price, mult = (18.4, 100) if p.contract.secType == "OPT" else (STATE.last_close(p.contract.symbol), 1)
+            if p.contract.secType == "OPT":
+                price, mult = next(px for con, *_, px in OPTION_POSITIONS if con == p.contract.conId), 100
+            else:
+                price, mult = STATE.last_close(p.contract.symbol), 1
             value = price * p.position * mult
             items.append(PortfolioItem(p.contract, p.position, price, value, p.avgCost,
                                        value - p.avgCost * p.position, 0.0, p.account))

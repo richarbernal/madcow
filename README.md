@@ -53,8 +53,17 @@ La pestaña **Cartera** muestra tus posiciones con la valoración que calcula IB
 (precio, valor de mercado, coste medio y P&G latente), y un resumen de la cuenta:
 valor de las posiciones, P&G total, valor liquidativo y efectivo, en tu divisa base.
 
-- Clic en una posición para abrir su gráfico; ahí verás tu **coste medio** como línea
-  horizontal y tu posición junto a la cotización.
+- Se separa en **Acciones**, **Opciones** (agrupadas por estrategia) y **Otros** (futuros, etc.).
+- Las opciones de cada subyacente se reconocen como estrategias: caja (box spread), cóndor de
+  hierro (e inverso), mariposa de hierro, mariposa, ZEBRA, spreads verticales de crédito y de
+  débito, calendario, diagonal, straddle, strangle, call cubierta, put protectora y collar (con
+  tus acciones), put vendida, call descubierta y opciones compradas. Si una pata participa en
+  varias estrategias, la cantidad se reparte.
+- Cada estrategia muestra sus patas, vencimiento y días que faltan (en naranja a 7 días o menos),
+  lo cobrado o pagado, el P&G y, en las de crédito, el **% del crédito capturado** (con una marca
+  al llegar al 50 %); en las de riesgo definido, el beneficio y la pérdida máximos.
+- Clic en una posición o estrategia para abrir el gráfico del valor (o del subyacente); ahí verás
+  tu **coste medio** como línea horizontal y tu posición junto a la cotización.
 - TWS envía la valoración cada ~3 minutos. Se incluyen opciones y otros productos,
   aunque solo las acciones abren gráfico.
 - Son datos privados: no se guardan en disco y, desde otros dispositivos de la red,
@@ -196,6 +205,7 @@ server.py              servidor HTTP, fuentes de datos y watchlist
 ibkr.py                fuente de datos Interactive Brokers (TWS / IB Gateway, solo lectura)
 histcache.py           caché de datos históricos en disco (SQLite)
 alerts.py              alertas: validación, evaluación y comprobación periódica
+strategies.py          agrupación de las opciones de la cartera en estrategias
 indicators.py          indicadores en Python para las alertas (mismos cálculos que el gráfico)
 alerts.json            tus alertas y avisos (se crea solo; ignorado por git)
 MadCow.bat, windows/   lanzador y arranque con Windows
