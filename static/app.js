@@ -29,7 +29,7 @@ const DEFAULTS = {
   mas: [
     { on: true, type: "SMA", period: 20, color: "#f7a600" },
     { on: true, type: "SMA", period: 50, color: "#2196f3" },
-    { on: true, type: "SMA", period: 200, color: "#e91e63" },
+    { on: true, type: "SMA", period: 233, color: "#e91e63" },
   ],
 };
 const MA_COLORS = ["#f7a600", "#2196f3", "#e91e63", "#00bcd4", "#8bc34a", "#ff5722"];
@@ -37,12 +37,24 @@ const COLOR_A = "#2962ff";
 const COLOR_B = "#ff9800";
 const STORE_KEY = "madcow.settings.v1";
 
+// Cambios de ajustes guardados que se aplican una sola vez en cada navegador
+function migrate(s) {
+  s.migrations = s.migrations || [];
+  if (!s.migrations.includes("sma233")) {
+    // La SMA 200 pasa a ser 233 y la media de 500 sesiones se elimina
+    s.mas = s.mas.filter((m) => m.period !== 500)
+      .map((m) => (m.type === "SMA" && m.period === 200 ? { ...m, period: 233 } : m));
+    s.migrations.push("sma233");
+  }
+}
+
 function loadSettings() {
   let s = structuredClone(DEFAULTS);
   try {
     const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
     if (saved) s = { ...s, ...saved, bb: { ...s.bb, ...saved.bb }, rsi: { ...s.rsi, ...saved.rsi } };
   } catch { /* sin almacenamiento */ }
+  migrate(s);
   const h = new URLSearchParams(location.hash.slice(1));
   if (h.get("s")) s.symbol = h.get("s").toUpperCase();
   if (h.has("c")) s.compare = (h.get("c") || "").toUpperCase();

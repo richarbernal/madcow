@@ -160,7 +160,7 @@ a menudo las peticiones automáticas (error 429).
   en la pestaña Indicadores. Las bolsas europeas no tienen sesión extendida.
 - **Gráfico de precio**: velas o línea, volumen, rangos 1M → Máx, intervalos 1h / diario / semanal / mensual.
 - **Bandas de Bollinger**: periodo, nº de desviaciones y color configurables.
-- **Medias móviles**: tantas como quieras, SMA o EMA, periodo en sesiones (por defecto 20, 50 y 200).
+- **Medias móviles**: tantas como quieras, SMA o EMA, periodo en sesiones (por defecto 20, 50 y 233).
 - **RSI** (Wilder) en panel propio, sincronizado con el precio, con niveles de sobrecompra/sobreventa configurables.
 - **Lectura actual**: RSI, %B de Bollinger, ancho de bandas, distancia a cada media y último cruce entre la media más corta y la más larga.
 - **Comparar dos acciones** (campo "vs"):

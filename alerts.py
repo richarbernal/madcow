@@ -102,11 +102,11 @@ def normalize(data: dict) -> dict:
         a["ma_type"] = "EMA" if data.get("ma_type") == "EMA" else "SMA"
     if kind.startswith("ma_cross"):
         a["ma_fast"] = _int(data, "ma_fast", 50, 2, 500)
-        a["ma_slow"] = _int(data, "ma_slow", 200, 2, 500)
+        a["ma_slow"] = _int(data, "ma_slow", 233, 2, 500)
         if a["ma_fast"] >= a["ma_slow"]:
             raise ValueError("La media rápida debe tener menos sesiones que la lenta")
     elif kind.endswith("_ma"):
-        a["ma_period"] = _int(data, "ma_period", 200, 2, 500)
+        a["ma_period"] = _int(data, "ma_period", 233, 2, 500)
     return a
 
 

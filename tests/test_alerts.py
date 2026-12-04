@@ -72,7 +72,7 @@ def test_validation(data, error):
     ({"symbol": "AAPL", "type": "bb_upper"}, "Cierra por encima de la banda superior de Bollinger (20, 2,0)"),
     ({"symbol": "AAPL", "type": "ma_cross_up", "ma_type": "EMA", "ma_fast": 9, "ma_slow": 21},
      "Cruce alcista de medias: EMA 9 / EMA 21"),
-    ({"symbol": "AAPL", "type": "price_below_ma"}, "El precio cruza por debajo de la media SMA 200"),
+    ({"symbol": "AAPL", "type": "price_below_ma"}, "El precio cruza por debajo de la media SMA 233"),
 ])
 def test_describe(data, text):
     a = alerts.normalize(data)
