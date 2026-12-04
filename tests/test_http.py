@@ -17,6 +17,20 @@ def test_serves_the_app(http):
     assert http.get("/app.js")[0] == 200
 
 
+def test_app_files_are_always_revalidated(http):
+    """Tras actualizar la app, el navegador no debe mezclar archivos nuevos con otros de su caché."""
+    from http.client import HTTPConnection
+    for path, expected in [("/", "no-cache"), ("/app.js", "no-cache"), ("/indicators.js", "no-cache"),
+                           ("/api/watchlist", "no-store")]:
+        conn = HTTPConnection("127.0.0.1", http.port, timeout=10)
+        conn.request("GET", path)
+        res = conn.getresponse()
+        res.read()
+        assert res.getheader("Cache-Control") == expected, path
+        assert len(res.msg.get_all("Cache-Control")) == 1, path   # una sola cabecera, sin duplicados
+        conn.close()
+
+
 def test_chart(http):
     status, d = http.get("/api/chart?symbol=SAN.MC&range=6mo&interval=1d")
     assert status == 200 and d["source"] == "Interactive Brokers" and d["currency"] == "EUR"

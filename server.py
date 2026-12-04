@@ -380,12 +380,22 @@ class Handler(SimpleHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass  # silencioso
 
+    def end_headers(self):
+        # Archivos de la app: que el navegador compruebe siempre si hay versión nueva (si no ha
+        # cambiado responde 304 y no se descarga). Sin esto, tras actualizar podía mezclar el
+        # index.html nuevo con un app.js antiguo guardado en caché y la app se quedaba en blanco.
+        if not getattr(self, "_cache_header_sent", False):
+            self.send_header("Cache-Control", "no-cache")
+        self._cache_header_sent = False
+        super().end_headers()
+
     def _send_json(self, payload: dict, status: int = 200):
         body = json.dumps(payload).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self._cache_header_sent = True
         self.end_headers()
         self.wfile.write(body)
 
